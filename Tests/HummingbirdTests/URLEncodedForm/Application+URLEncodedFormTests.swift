@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import HTTPTypes
 import Hummingbird
 import HummingbirdTesting
 import Logging
@@ -95,6 +96,41 @@ struct URLEncodedFormTests {
                 #expect(response.status == .badRequest)
                 #expect(response.headers[.contentType] == "application/x-www-form-urlencoded")
                 #expect(String(buffer: response.body) == "error[message]=Bad%20Request")
+            }
+        }
+    }
+
+    @Test func testEncodeCustomStatus() async throws {
+        let router = Router(context: URLEncodedCodingRequestContext.self)
+        router.post("/user") { request, context -> Response in
+            let user = User(name: "John Smith", email: "john.smith@email.com", age: 25)
+            return try user.response(from: request, context: context, status: .created, additionalHeaders: .init())
+        }
+        let app = Application(responder: router.buildResponder())
+        try await app.test(.router) { client in
+            try await client.execute(uri: "/user", method: .post) { response in
+                #expect(response.status == .created)
+                let user = try URLEncodedFormDecoder().decode(User.self, from: String(buffer: response.body))
+                #expect(user.name == "John Smith")
+            }
+        }
+    }
+
+    @Test func testEncodeCustomStatusAndHeaders() async throws {
+        let router = Router(context: URLEncodedCodingRequestContext.self)
+        router.post("/user") { request, context -> Response in
+            let user = User(name: "John Smith", email: "john.smith@email.com", age: 25)
+            var additionalHeaders = HTTPFields()
+            additionalHeaders.append(.init(name: .xResourceID, value: "99"))
+            return try user.response(from: request, context: context, status: .created, additionalHeaders: additionalHeaders)
+        }
+        let app = Application(responder: router.buildResponder())
+        try await app.test(.router) { client in
+            try await client.execute(uri: "/user", method: .post) { response in
+                #expect(response.status == .created)
+                #expect(response.headers[.xResourceID] == "99")
+                let user = try URLEncodedFormDecoder().decode(User.self, from: String(buffer: response.body))
+                #expect(user.name == "John Smith")
             }
         }
     }

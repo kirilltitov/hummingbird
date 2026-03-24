@@ -20,6 +20,21 @@ extension ResponseEncodable {
     public func response(from request: Request, context: some RequestContext) throws -> Response {
         try context.responseEncoder.encode(self, from: request, context: context)
     }
+
+    public func response(
+        from request: Request,
+        context: some RequestContext,
+        status: HTTPResponse.Status,
+        additionalHeaders: HTTPFields,
+    ) throws -> Response {
+        try context.responseEncoder.encode(
+            self,
+            from: request,
+            context: context,
+            status: status,
+            additionalHeaders: additionalHeaders,
+        )
+    }
 }
 
 /// Extend Array to conform to ResponseGenerator
