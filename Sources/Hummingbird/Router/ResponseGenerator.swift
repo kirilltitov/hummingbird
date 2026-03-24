@@ -16,6 +16,37 @@ public import HummingbirdCore
 public protocol ResponseGenerator: _HB_SendableMetatype {
     /// Generate response based on the request this object came from
     func response(from request: Request, context: some RequestContext) throws -> Response
+
+    /// Generate response with a custom HTTP status code and additional headers
+    ///
+    /// - Parameters:
+    ///   - request: the originating request
+    ///   - context: request context
+    ///   - status: HTTP response status code
+    ///   - additionalHeaders: additional HTTP headers to include in the response
+    func response(
+        from request: Request,
+        context: some RequestContext,
+        status: HTTPResponse.Status,
+        additionalHeaders: HTTPFields
+    ) throws -> Response
+}
+
+extension ResponseGenerator {
+    /// Default implementation: generates response and then applies custom status and additional headers
+    public func response(
+        from request: Request,
+        context: some RequestContext,
+        status: HTTPResponse.Status,
+        additionalHeaders: HTTPFields
+    ) throws -> Response {
+        var response = try self.response(from: request, context: context)
+        response.status = status
+        for header in additionalHeaders {
+            response.headers.append(header)
+        }
+        return response
+    }
 }
 
 /// Extend Response to conform to ResponseGenerator

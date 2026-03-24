@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import HTTPTypes
 import Hummingbird
 import HummingbirdTesting
 import Logging
@@ -67,4 +68,77 @@ struct JSONCodingTests {
             }
         }
     }
+
+    @Test func testEncodeCustomStatus() async throws {
+        let router = Router()
+        router.post("/user") { request, context -> Response in
+            let user = User(name: "John Smith", email: "john.smith@email.com", age: 25)
+            return try user.response(from: request, context: context, status: .created, additionalHeaders: .init())
+        }
+        let app = Application(responder: router.buildResponder())
+        try await app.test(.router) { client in
+            try await client.execute(uri: "/user", method: .post) { response in
+                #expect(response.status == .created)
+                let user = try JSONDecoder().decodeByteBuffer(User.self, from: response.body)
+                #expect(user.name == "John Smith")
+            }
+        }
+    }
+
+    @Test func testEncodeAdditionalHeaders() async throws {
+        let router = Router()
+        router.get("/user") { request, context -> Response in
+            let user = User(name: "John Smith", email: "john.smith@email.com", age: 25)
+            var additionalHeaders = HTTPFields()
+            additionalHeaders.append(.init(name: .xCustomHeader, value: "custom-value"))
+            return try user.response(from: request, context: context, status: .ok, additionalHeaders: additionalHeaders)
+        }
+        let app = Application(responder: router.buildResponder())
+        try await app.test(.router) { client in
+            try await client.execute(uri: "/user", method: .get) { response in
+                #expect(response.status == .ok)
+                #expect(response.headers[.xCustomHeader] == "custom-value")
+                let user = try JSONDecoder().decodeByteBuffer(User.self, from: response.body)
+                #expect(user.name == "John Smith")
+            }
+        }
+    }
+
+    @Test func testEncodeCustomStatusAndHeaders() async throws {
+        let router = Router()
+        router.post("/user") { request, context -> Response in
+            let user = User(name: "John Smith", email: "john.smith@email.com", age: 25)
+            var additionalHeaders = HTTPFields()
+            additionalHeaders.append(.init(name: .xResourceID, value: "42"))
+            return try user.response(from: request, context: context, status: .created, additionalHeaders: additionalHeaders)
+        }
+        let app = Application(responder: router.buildResponder())
+        try await app.test(.router) { client in
+            try await client.execute(uri: "/user", method: .post) { response in
+                #expect(response.status == .created)
+                #expect(response.headers[.xResourceID] == "42")
+                let user = try JSONDecoder().decodeByteBuffer(User.self, from: response.body)
+                #expect(user.name == "John Smith")
+            }
+        }
+    }
+
+    @Test func testEncodeStringCustomStatus() async throws {
+        let router = Router()
+        router.post("/text") { request, context -> Response in
+            try "Hello, world!".response(from: request, context: context, status: .created, additionalHeaders: .init())
+        }
+        let app = Application(responder: router.buildResponder())
+        try await app.test(.router) { client in
+            try await client.execute(uri: "/text", method: .post) { response in
+                #expect(response.status == .created)
+                #expect(String(buffer: response.body) == "Hello, world!")
+            }
+        }
+    }
+}
+
+extension HTTPField.Name {
+    static let xCustomHeader = Self("X-Custom-Header")!
+    static let xResourceID = Self("X-Resource-ID")!
 }
